@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.zip
+test-results/
+__pycache__/
+.auditoria/

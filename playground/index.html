@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fauna Ameaçada Brasil · Laboratório 3D</title>
+<meta name="description" content="Explore a fauna brasileira em 3D. Observe movimentos, compare tamanhos e baixe 450 modelos animados CC0.">
+<link rel="icon" href="data:,">
+<link rel="canonical" href="https://kayquer.github.io/fauna-ameacada-brasil/">
+<link rel="stylesheet" href="./playground/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
+<body>
+<header><strong>Fauna Ameaçada Brasil</strong><span>Laboratório 3D</span>
+<button id="collection" aria-expanded="true" aria-controls="list">Espécies</button>
+<button id="environment" aria-expanded="false" aria-controls="settings">Ambiente</button>
+<a href="https://github.com/kayquer/fauna-ameacada-brasil" target="_blank" rel="noopener">GitHub ↗</a></header>
+<main>
+<aside id="list">
+<h2><a href="./catalogo.html" title="Catálogo completo">Espécies</a> <small id="count"></small></h2>
+<input id="search" type="search" placeholder="Buscar por nome ou espécie" aria-label="Buscar espécie">
+<div class="row"><select id="group" aria-label="Grupo"><option value="">Todos os grupos</option></select>
+<select id="risk" aria-label="Categoria de conservação"><option value="">Categoria</option><option value="threatened">Ameaçadas</option><option>LC</option><option>DD</option><option>VU</option><option>EN</option><option>CR</option></select></div>
+<select id="movement" aria-label="Tipo de movimento"><option value="">Todos os movimentos</option></select>
+<nav></nav>
+</aside>
+<article>
+<div id="tools">
+<div role="group" aria-label="Malha"><button id="low" aria-pressed="false">Low poly</button><button id="high" aria-pressed="true" title="Subdivisão e suavização da malha original">Detalhado</button></div>
+<select id="habitat" aria-label="Ambiente"><option value="auto">Habitat da espécie</option><option value="">Estúdio</option></select>
+<button id="compare" aria-pressed="false">Comparar · 1,75 m</button>
+</div>
+<div id="stage">
+<div id="settings" hidden>
+<label>Luz do dia <input id="day" type="range" min="0" max="100" value="85"></label>
+<label>Chuva <input id="rain" type="range" min="0" max="100" value="0"></label>
+<button id="sound" aria-pressed="false">Som ambiente</button>
+</div>
+<div id="context"></div>
+<div id="title"><div class="tag"><span id="family"></span> · <span id="status"></span></div>
+<h1></h1><i id="species"></i></div>
+<div id="view"><button id="previous" aria-label="Espécie anterior">←</button><button id="next" aria-label="Próxima espécie">→</button><button id="spin">Girar</button><button id="reset">Centralizar</button></div>
+<output>Carregando…</output>
+<div id="player"><button id="pause">Pausar</button><select id="clip" aria-label="Movimento"></select><select id="speed" aria-label="Velocidade"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select></div>
+</div>
+<footer><section><div class="tag">Ficha da espécie</div><p id="desc"></p><p id="records"></p><a id="source" target="_blank" rel="noopener">Fonte do cenário ↗</a> <a id="ref" target="_blank" rel="noopener">iNaturalist ↗</a></section>
+<section><div class="tag">Dimensão real</div><p id="size"></p><span id="tris"></span></section>
+<div class="files"><a id="download" download>GLB animado ↓</a><a id="static" download>GLB estático ↓</a></div></footer>
+</article>
+</main>
+<script type="module" src="./playground/app.js"></script>
+</body></html>

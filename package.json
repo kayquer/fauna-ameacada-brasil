@@ -1,0 +1,15 @@
+{
+  "name": "fauna-ameacada-brasil",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.8" },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "npm run build && node playground/server.js",
+    "test": "node --test --test-isolation=none tests/catalog.test.js tests/models.test.js",
+    "test:quick": "node --test --test-isolation=none --test-name-pattern=apoio tests/catalog.test.js && node tests/models.test.js",
+    "test:browser": "npm run build && node tests/browser.js"
+  },
+  "dependencies": { "three": "0.187.0" },
+  "devDependencies": { "playwright": "1.60.0" }
+}

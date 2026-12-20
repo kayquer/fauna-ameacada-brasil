@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "Atribuição é opcional (CC0). Se quiser citar ou dar crédito, use estes dados."
+type: dataset
+title: "Fauna Ameaçada Brasil · Laboratório 3D"
+abstract: >-
+  Kit livre de modelos 3D low poly (glTF/GLB) de animais brasileiros ameaçados de extinção, escolhidos a partir
+  do Livro Vermelho da Fauna Brasileira Ameaçada de Extinção (ICMBio, 2018): mamíferos, aves, répteis, anfíbios,
+  peixes e invertebrados, cada um com nome científico, nome comum, categoria de ameaça (CR, EN, VU, LC, DD), tamanho real
+  e links de referência. Cada modelo é gerado por um script Python no Blender, com cores chapadas e sem texturas.
+  Complementa o Kit Cidade Low Poly e o Kit Props Brasil Low Poly.
+authors:
+  - family-names: Rotondo
+    given-names: Kayque
+license: CC0-1.0
+repository-code: "https://github.com/kayquer/fauna-ameacada-brasil"
+references:
+  - type: book
+    title: "Livro Vermelho da Fauna Brasileira Ameaçada de Extinção: Volume I"
+    authors:
+      - name: "Instituto Chico Mendes de Conservação da Biodiversidade (ICMBio)"
+    publisher:
+      name: "ICMBio/MMA"
+    year: 2018
+    isbn: "978-85-61842-79-6"
+keywords:
+  - low poly
+  - 3D
+  - glTF
+  - Blender
+  - threatened species
+  - endangered animals
+  - Brazilian fauna
+  - fauna ameaçada
+  - Livro Vermelho
+  - game assets
+  - educational games
+  - CC0
+  - public domain
+  - GLB
+  - Godot
+  - Unity
+  - three.js
