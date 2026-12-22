@@ -251,3 +251,53 @@ test('felinos e canídeos flexionam o tronco durante a caminhada',async()=>{
     }finally{model.dispose()}
   }
 })
+
+test('semente reproduz os cenários e densidade preserva os primeiros grupos',()=>{
+  for(const id of Object.keys(habitats)){
+    const bare=landscape(id,{density:0})
+    assert.ok(bare.getObjectByName('stone'))
+    assert.equal(bare.getObjectByName('blade'),undefined)
+    bare.userData.release()
+    const sparse=landscape(id,{seed:811,density:50})
+    const repeated=landscape(id,{seed:811,density:50})
+    const dense=landscape(id,{seed:811,density:150})
+    const other=landscape(id,{seed:812,density:50})
+    try{
+      for(const mesh of sparse.children){
+        const same=repeated.getObjectByName(mesh.name)
+        const more=dense.getObjectByName(mesh.name)
+        for(const attr of ['instanceMatrix','instanceColor']){
+          const original=mesh[attr].array
+          assert.deepEqual(same[attr].array,original,id)
+          assert.deepEqual(more[attr].array.subarray(0,original.length),original,id)
+        }
+      }
+      assert.ok(dense.getObjectByName('blade').count>sparse.getObjectByName('blade').count)
+      assert.notDeepEqual(other.getObjectByName('blade').instanceMatrix.array,sparse.getObjectByName('blade').instanceMatrix.array)
+      assert.ok(dense.children.length<=4)
+    }finally{
+      for(const group of [sparse,repeated,dense,other]) group.userData.release()
+    }
+  }
+})
+
+test('vento e correnteza preservam o chão e voltam à pose inicial',()=>{
+  for(const id of Object.keys(habitats)){
+    const group=landscape(id)
+    const camera=new Vector3(-2,1,0)
+    const {clearView,release}=group.userData
+    try{
+      clearView(camera)
+      const ground=group.getObjectByName('ground')
+      const grass=group.getObjectByName('blade')
+      const before=grass.instanceMatrix.array.slice()
+      const floor=ground.instanceMatrix.array.slice()
+      clearView(camera,1,1)
+      for(const mesh of group.children) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite),id)
+      assert.notDeepEqual(grass.instanceMatrix.array,before,id)
+      assert.deepEqual(ground.instanceMatrix.array,floor,id)
+      clearView(camera,2,0)
+      assert.deepEqual(grass.instanceMatrix.array,before,id)
+    }finally{release()}
+  }
+})

@@ -11,6 +11,8 @@
 
 Explore 450 Brazilian animals in nine habitats. The lab opens with *Aegla spinipalma*, a freshwater crustacean. Orbit the camera, adjust daylight and rain, listen to the soundscape or compare an animal with a 1.75 m human figure. Switch between detailed and low poly views and download individual models.
 
+Open **Ambiente** to set vegetation density, adjust wind or current and share the landscape by link. Reuse the seed to reproduce the layout.
+
 [![Aegla spinipalma](docs/egla.png)](https://kayquer.github.io/fauna-ameacada-brasil/)
 
 The 2018 Brazilian Red Book selection includes 440 threatened taxa and 10 supplementary models (7 LC and 3 DD). The pack pairs a static GLB in `models/` with an animated GLB in `animated/` for each entry. The longest dimension is normalized to 1. Use `tamanho_real_m` in `models/catalogo.json` for real scale. Detailed shading and geometry are generated in the browser. Landscapes and motion are illustrative.

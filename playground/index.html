@@ -29,11 +29,21 @@
 <button id="compare" aria-pressed="false">Comparar · 1,75 m</button>
 </div>
 <div id="stage">
-<div id="settings" hidden>
+<section id="settings" hidden aria-label="Ajustes do ambiente">
+<div class="panel-head"><b>Ambiente</b><button id="closeSettings" aria-label="Fechar ajustes">×</button></div>
+<fieldset id="vegetation">
+<legend>Composição</legend>
+<label>Semente <input id="seed" type="number" min="1" max="999999" value="172"></label>
+<button id="shuffle">Variar paisagem</button>
+<label>Vegetação <select id="density"><option value="0">Sem plantas</option><option value="50">Esparsa</option><option value="100" selected>Normal</option><option value="150">Densa</option></select></label>
+<label><span id="flow">Vento</span><input id="wind" type="range" min="0" max="100" value="35"></label>
+</fieldset>
 <label>Luz do dia <input id="day" type="range" min="0" max="100" value="85"></label>
 <label>Chuva <input id="rain" type="range" min="0" max="100" value="0"></label>
 <button id="sound" aria-pressed="false">Som ambiente</button>
-</div>
+<div class="panel-actions"><button id="defaults">Restaurar</button><button id="share">Copiar link</button></div>
+<small id="notice" role="status" hidden></small>
+</section>
 <div id="context"></div>
 <div id="title"><div class="tag"><span id="family"></span> · <span id="status"></span></div>
 <h1></h1><i id="species"></i></div>

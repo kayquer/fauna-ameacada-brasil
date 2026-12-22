@@ -11,6 +11,8 @@
 
 Explore 450 animais brasileiros em nove ambientes. O laboratório abre com a egla (*Aegla spinipalma*), um crustáceo de água doce. Gire a câmera, ajuste luz e chuva, ligue o som ou compare o animal com uma pessoa de 1,75 m. Alterne entre detalhado e low poly e baixe modelos individuais.
 
+No painel **Ambiente**, escolha a densidade da vegetação, ajuste o vento ou a correnteza e compartilhe a paisagem por link. Use a mesma semente para repetir a composição.
+
 [![Aegla spinipalma](docs/egla.png)](https://kayquer.github.io/fauna-ameacada-brasil/)
 
 A seleção do Livro Vermelho de 2018 inclui 440 táxons ameaçados e dez modelos complementares (sete LC e três DD). O pacote traz um GLB estático em `models/` e um animado em `animated/` por espécie. A maior dimensão vale 1. Para escala real, use `tamanho_real_m` em `models/catalogo.json`. A malha detalhada e os materiais são gerados no navegador. Cenários e movimentos são ilustrativos.

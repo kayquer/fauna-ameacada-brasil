@@ -9,6 +9,18 @@ import {person, comparison} from '../runtime/scale.js'
 
 const $ = s => document.querySelector(s)
 const stage = $('#stage')
+const params=new URLSearchParams(location.search)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const defaults={seed:172,density:100,wind:reduced?0:35,day:85,rain:0}
+function applyOptions(values){
+  for(const [name,fallback] of Object.entries(defaults)){
+    const input=$('#'+name)
+    const value=String(values[name]??fallback)
+    input.value=value
+    if(!input.value || !input.validity.valid || input.value!==value) input.value=fallback
+  }
+}
+applyOptions(Object.fromEntries(params))
 const scene = new T.Scene()
 import {software} from '../runtime/canvas.js'
 function createRenderer(){
@@ -38,8 +50,13 @@ function lighting(){
   skyLight.intensity=.55+1.35*daylight
   renderer.domElement.style.filter='brightness(' + (.55+.45*daylight) + ')'
 }
+function weather(){
+  lighting()
+  stage.style.setProperty('--rain',Number($('#rain').value)/150)
+}
+weather()
 $('#day').oninput=lighting
-$('#rain').oninput=()=>$('#stage').style.setProperty('--rain',Number($('#rain').value)/150)
+$('#rain').oninput=weather
 const ambience=new Audio()
 ambience.loop=true
 ambience.volume=.38
@@ -71,10 +88,15 @@ scene.add(shadow)
 const reference = person()
 scene.add(reference)
 reference.visible=false
-let entryShown, terrain, parallel, detailed=true, comparing=false
+let entryShown, terrain, parallel, detailed=params.get('mesh')!=='low', comparing=false
+let landscapeTime=0
 const studioFog=scene.fog
 for (const [key,[label]] of Object.entries(habitats)) $('#habitat').add(new Option(label,key))
+if(params.has('habitat') && [...$('#habitat').options].some(o=>o.value===params.get('habitat')))
+  $('#habitat').value=params.get('habitat')
+
 function quality(value) {
+  $('#notice').hidden=true
   detailed=value
   $('#low').setAttribute('aria-pressed',!value)
   $('#high').setAttribute('aria-pressed',value)
@@ -82,8 +104,9 @@ function quality(value) {
   const count=detail(active.scene,value)
   $('#tris').textContent=count.toLocaleString('pt-BR')+' triângulos'
 }
-function arrange() {
+function arrange(preserveView=false) {
   if (!active) return
+  $('#notice').hidden=true
   if (terrain) {
     scene.remove(terrain)
     terrain.userData.release()
@@ -92,6 +115,9 @@ function arrange() {
   const choice=$('#habitat').value
   const automatic=choice==='auto'
   const type=automatic ? habitatFor(entryShown.id) : choice
+  $('#vegetation').disabled=!type || comparing
+  $('#wind').disabled=$('#density').value==='0'
+  $('#flow').textContent=['mar','rio'].includes(type)?'Correnteza':'Vento'
   grid.visible=!type && !comparing
   shadow.visible=!comparing
   reference.visible=comparing
@@ -107,19 +133,52 @@ function arrange() {
   if (comparing) {
     caption='Maior dimensão do conjunto · pessoa de 1,75 m'
   } else if (type) {
-    terrain=landscape(type)
+    terrain=landscape(type,{seed:Number($('#seed').value),density:Number($('#density').value)})
     scene.add(terrain)
     const sky=terrain.userData.sky
     scene.background=new T.Color(sky)
-    scene.fog=new T.Fog(sky,2.15,5.6)
+    scene.fog=new T.Fog(sky,2.3,7.3)
     active.scene.position.y=entryShown.id.startsWith('egla_') ? 0 : terrain.userData.lift
     caption=habitats[type][0]+(automatic ? (biomes[entryShown.id]?.includes(type) ? ' · SALVE' : ' · cenário ilustrativo') : ' · cenário manual')
   }
   $('#context').textContent=caption
-  reset()
+  if(!preserveView) reset()
 }
 $('#compare').onclick=()=>{ comparing=!comparing; arrange() }
-$('#habitat').onchange=arrange
+$('#habitat').onchange=()=>arrange()
+function validSeed(){
+  const input=$('#seed')
+  if(!input.value || !input.validity.valid) input.value=defaults.seed
+  return input.value
+}
+$('#seed').onchange=()=>{validSeed();arrange(true)}
+$('#density').onchange=()=>arrange(true)
+$('#shuffle').onclick=()=>{
+  $('#seed').value=1+(Number(validSeed())+Math.floor(Math.random()*999998))%999999
+  arrange(true)
+}
+$('#defaults').onclick=()=>{
+  applyOptions(defaults)
+  weather()
+  arrange(!comparing)
+}
+$('#share').onclick=async()=>{
+  const url=new URL(location.href)
+  url.search=''
+  validSeed()
+  for(const name of Object.keys(defaults)) url.searchParams.set(name,$('#'+name).value)
+  url.searchParams.set('habitat',$('#habitat').value)
+  if(!detailed) url.searchParams.set('mesh','low')
+  const notice=$('#notice')
+  try {
+    await navigator.clipboard.writeText(url.href)
+    notice.textContent='Link do cenário copiado'
+  } catch {
+    notice.textContent=url.href
+  }
+  notice.hidden=false
+}
+$('#settings').oninput=()=>$('#notice').hidden=true
 $('#low').onclick=()=>quality(false)
 $('#high').onclick=()=>quality(true)
 let active, selected, paused = false, generation = 0
@@ -163,7 +222,13 @@ renderer.setAnimationLoop(now => {
   last = now
   if (!paused) active?.update(dt*Number($('#speed').value), $('#clip').value==='Automático')
   controls.update(dt)
-  terrain?.userData.clearView(camera.position)
+  if(terrain){
+    if(!paused) landscapeTime+=dt
+    terrain.userData.clearView(camera.position,landscapeTime,Number($('#wind').value)/100)
+    // O animal deve continuar legível mesmo quando a câmera se afasta.
+    scene.fog.near=camera.position.distanceTo(controls.target)+.35
+    scene.fog.far=scene.fog.near+4.6
+  }
   renderer.render(scene,comparing && parallel ? parallel : camera)
 })
 
@@ -274,9 +339,18 @@ $('#collection').onclick=()=>{
   $('main').classList.toggle('wide',hide)
 
 }
+$('#closeSettings').onclick=()=>{
+  $('#environment').click()
+  $('#environment').focus()
+}
+window.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && !$('#settings').hidden) $('#closeSettings').click()
+})
 $('#environment').onclick=()=>{
+  $('#notice').hidden=true
   $('#settings').hidden=!$('#settings').hidden
   $('#environment').setAttribute('aria-expanded',!$('#settings').hidden)
+  if(!$('#settings').hidden) $('#closeSettings').focus({preventScroll:true})
 }
 window.addEventListener('hashchange',()=>{
   const entry=data.find(e=>e.key===location.hash.slice(1))

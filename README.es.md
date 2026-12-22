@@ -11,6 +11,8 @@
 
 Explora 450 animales brasileños en nueve ambientes. El laboratorio se abre con *Aegla spinipalma*, un crustáceo de agua dulce. Gira la cámara, ajusta la luz y la lluvia, activa el sonido o compara un animal con una persona de 1,75 m. Alterna entre detallado y low poly y descarga modelos individuales.
 
+Abre **Ambiente** para elegir la densidad de la vegetación, ajustar el viento o la corriente y compartir el paisaje por enlace. Reutiliza la semilla para repetir la composición.
+
 [![Aegla spinipalma](docs/egla.png)](https://kayquer.github.io/fauna-ameacada-brasil/)
 
 La selección del Libro Rojo de 2018 incluye 440 taxones amenazados y diez modelos complementarios (siete LC y tres DD). Cada especie tiene un GLB estático en `models/` y otro animado en `animated/`. La dimensión mayor vale 1. Para la escala real usa `tamanho_real_m` en `models/catalogo.json`. El navegador genera los detalles. Los escenarios y movimientos son ilustrativos.

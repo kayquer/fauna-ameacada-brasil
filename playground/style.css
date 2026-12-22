@@ -140,3 +140,17 @@ footer .files{margin-left:auto}
   footer{flex-wrap:wrap}
   footer section:first-child{flex-basis:100%}
 }
+#settings{top:12px;right:12px;width:min(302px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;gap:10px;box-shadow:0 14px 44px #0c191d50}
+#settings fieldset{min-width:0;margin:0;padding:6px 0 12px;border:none;border-bottom:1px solid var(--line);display:grid;gap:10px}
+#settings fieldset:disabled{display:none}
+#settings legend{color:var(--lime);font-size:12px}
+#settings input,#settings select{width:135px;margin:0;padding:6px 8px}
+#settings input[type=number]{cursor:text}
+#settings button{padding:7px 12px}
+.panel-head,.panel-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel-head b{font:italic 22px Georgia}
+#closeSettings{font-size:18px;border:0}
+.panel-actions button{flex:1}
+#share{background:var(--lime);color:#192b21}
+#notice{overflow-wrap:anywhere;user-select:all}
+@media(prefers-reduced-motion:reduce){#stage:after{animation:none}}

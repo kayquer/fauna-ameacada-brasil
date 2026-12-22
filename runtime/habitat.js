@@ -1,3 +1,4 @@
+import {populate} from './vegetation.js'
 import {biomes,references} from './biomes.js'
 import * as T from 'three'
 
@@ -34,14 +35,12 @@ export function habitatFor(id) {
   return biomes[id]?.[0] || references[id]?.[0] || ''
 }
 
-export function landscape(type) {
+export function landscape(type,{seed=172,density=100}={}) {
   const [,sky,soil,leaf] = habitats[type]
   const group = new T.Group()
   const water=type==='mar'||type==='rio'
   group.userData.sky=sky
   group.userData.lift=water ? .34 : 0
-  let seed=172
-  const random=()=> (seed=seed*16807%2147483647)/2147483647
   const shapes = {
     stone:new T.DodecahedronGeometry(1),
     branch:new T.CylinderGeometry(.68,1,1,7),
@@ -52,95 +51,83 @@ export function landscape(type) {
   shapes.ground.rotateX(-Math.PI/2)
   shapes.ground.translate(0,.5,0)
   const batches = new Map()
-  function add(shape,color,x,y,z,w,h,d,tilt=0) {
+  const owners=new Set()
+  function place(shape,color,matrix,owner){
+    if(!batches.has(shape)) batches.set(shape,[])
+    batches.get(shape).push({matrix,color:new T.Color(color),owner})
+    if(owner) owners.add(owner)
+  }
+  function ground(color,x,y,z,w,h,d){
     const obj=new T.Object3D()
     obj.position.set(x,y,z)
     obj.scale.set(w,h,d)
-    obj.rotation.set(0,shape==='ground'?0:random()*6.28,tilt)
     obj.updateMatrix()
-    if (!batches.has(shape)) batches.set(shape,[])
-    batches.get(shape).push([obj.matrix,new T.Color(color)])
+    place('ground',color,obj.matrix)
   }
-  add('ground',soil,0,-.075,0,7,.15,7)
-  if (type==='costa') add('ground',0x479eac,3,.004,0,2.5,.008,6.4)
-  if (type==='pantanal') add('ground',0x689d9c,2,.002,-.3,1.54,.009,3.4)
-  for (let i=0;i<115;i++) {
-    const angle=random()*Math.PI*2, r=.87+random()*3.5
-    const x=Math.cos(angle)*r,z=Math.sin(angle)*r
-    if (type==='costa' && x>0) continue
-    const s=.055+random()*.13
-    add('stone',water?0x7a968a:0x978573,x,0,z,s,s*.58,s*.82)
-    if (type==='costa') {
-      if (r>1.4 && i%3===0) {
-        for (let j=-2;j<=2;j++) {
-          add('blade',leaf,x+j*.018,.055,z,.014,.14,.02,j*.22)
-        }
-      }
-      continue
-    }
-    for (let j=0;j<5;j++) {
-      const h=s*(.6+random()*1.6)
-      add('blade',j%2?leaf:water?0x549b86:0x99ac51,x+j*.022,h*.42,z+.05,.019,h,.024,random()-.5)
-    }
-    if (r<2.35 || i%2 || type==='pampa') continue
-    const h=(.65+random()*1.6)*(type==='amazonia'?1.55:1)
-    if (water) {
-      for(let j=0;j<5;j++) {
-        const a=(j-2)*.38
-        add('branch',type==='mar'?0xe07c58:0x614e3b,x+.22*Math.sin(a),.16,z,.047,.36+random()*.22,.046,a)
-      }
-    } else if (type==='cerrado') {
-      add('branch',0x654532,x,.32,z,.085,.72,.09,.23)
-      for (const side of [-1,1]) {
-        add('branch',0x654532,x+side*.17,.73,z,.06,.55,.064,side*.72)
-        add('stone',leaf,x+side*.31,.97,z,.42,.21,.4)
-      }
-    } else if (type==='caatinga') {
-      add('branch',leaf,x,h*.24,z,.075,h*.5,.075)
-      for (const side of [-1,1]) {
-        add('branch',leaf,x+side*.085,h*.18,z,.047,.22,.047,side*1.3)
-        add('branch',leaf,x+side*.17,h*.25,z,.05,h*.22,.05)
-      }
-      add('stone',0xb77549,x+.4,.16,z+.2,.48,.48,.42)
-    } else {
-      add('branch',0x745539,x,h*.5,z,.1,h,.1)
-      for (let j=0;j<4;j++) {
-        add('stone',j%2?leaf:0x65904c,x+random()*.62-.31,h+random()*.45,z+random()*.5-.25,.55,.48,.59)
-      }
-    }
-  }
+  ground(soil,0,-.075,0,7,.15,7)
+  if(type==='costa') ground(0x479eac,3,.004,0,2.5,.008,6.4)
+  if(type==='pantanal') ground(0x689d9c,2,.002,-.3,1.54,.009,3.4)
+  populate(type,leaf,seed,density,place)
   const material = new T.MeshStandardMaterial({flatShading:true})
   const scenery=[]
   for (const [shape,items] of batches) {
     const mesh=new T.InstancedMesh(shapes[shape],material,items.length)
-    items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
+    mesh.name=shape
+    items.forEach(({matrix,color},i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
     group.add(mesh)
     if (shape!=='ground') {
+      // O subconjunto visível muda em cada órbita. Não use os limites
+      // calculados pelo Three.js para o primeiro quadro.
       mesh.frustumCulled=false
       scenery.push({mesh,items})
     }
   }
-  // Reserve a faixa de visão entre a câmera e a silhueta. Reutilize as
-  // matrizes originais para restaurar a vegetação ao completar a órbita.
+  // Retire a planta inteira da linha de visão. Uma copa não deve aparecer
+  // separada do tronco quando um dos galhos entra na faixa da câmera.
   let lastX=Infinity,lastZ=Infinity
-  group.userData.clearView=position=>{
-    const radius=Math.hypot(position.x,position.z)
-    const x=radius ? position.x/radius : 0, z=radius ? position.z/radius : 0
-    if(Math.abs(lastX-x)+Math.abs(lastZ-z)<.003) return
-    lastX=x
-    lastZ=z
+  let time=0, strength=0
+  const shifted=new T.Matrix4()
+  function updateMatrices(rebuild){
+    for(const owner of owners){
+      owner.sway=owner.flex*strength*Math.sin(time*1.7+owner.phase)
+    }
     for(const {mesh,items} of scenery){
       let count=0
-      for(const [matrix,color] of items){
-        const px=matrix.elements[12], pz=matrix.elements[14]
-        if(px*x+pz*z>0 && Math.abs(px*z-pz*x)<1.42) continue
-        mesh.setMatrixAt(count,matrix)
-        mesh.setColorAt(count++,color)
+      for(const {matrix,color,owner} of items){
+        if(!owner.visible) continue
+        // Cisalhamento em X proporcional à altura. As raízes ficam fixas.
+        if(rebuild || owner.flex){
+          shifted.copy(matrix)
+          for(let k=0;k<16;k+=4) shifted.elements[k]+=owner.sway*matrix.elements[k+1]
+          mesh.setMatrixAt(count,shifted)
+        }
+        if(rebuild) mesh.setColorAt(count,color)
+        count++
       }
       mesh.count=count
       mesh.instanceMatrix.needsUpdate=true
-      mesh.instanceColor.needsUpdate=true
+      if(rebuild) mesh.instanceColor.needsUpdate=true
     }
+  }
+  group.userData.clearView=(position,elapsed=0,wind=0)=>{
+    const radius=Math.hypot(position.x,position.z)
+    const x=radius ? position.x/radius : 0, z=radius ? position.z/radius : 0
+    const rebuild=Math.abs(lastX-x)+Math.abs(lastZ-z)>=.003
+    if(rebuild){
+      lastX=x
+      lastZ=z
+      for(const owner of owners) owner.visible=true
+      for(const {items} of scenery){
+        for(const {matrix,owner} of items){
+          const px=matrix.elements[12], pz=matrix.elements[14]
+          if(px*x+pz*z>-.18 && Math.abs(px*z-pz*x)<1.6) owner.visible=false
+        }
+      }
+    }
+    if(!rebuild && strength===wind && (!wind || Math.abs(elapsed-time)<1/30)) return
+    time=elapsed
+    strength=wind
+    updateMatrices(rebuild)
   }
   group.userData.release=()=>{
     group.children.forEach(m=>m.dispose())
