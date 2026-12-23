@@ -39,9 +39,10 @@ test('apoio das patas durante dois ciclos de caminhada', async () => {
   const entries = await catalog(base, readJSON)
   const walkers = entries.filter(e => e.action === 'Caminhar')
   assert.ok(walkers.length >= 2)
-  for (const entry of walkers) {
+  for (const entry of [...walkers,...walkers.filter(e=>canReal(e.id)).map(e=>({...e,real:true}))]) {
     const model = await animal(entry, false, loadLocal)
     try {
+      if(entry.real) detail(model.scene,'real')
       const feet = model.scene.children.filter(o => /^rig_(frente|tras)/.test(o.name))
       assert.equal(feet.length, 4)
       model.update(.3)
@@ -57,6 +58,104 @@ test('apoio das patas durante dois ciclos de caminhada', async () => {
   }
 })
 import {detail} from '../runtime/detail.js'
+import {canReal} from '../runtime/anatomy.js'
+
+test('onça realista mantém focinho, pescoço e base da cauda alinhados',async ()=>{
+  const entry=(await catalog(base,readJSON)).find(e=>e.id==='onca_pintada')
+  const model=await animal(entry,false,loadLocal)
+  const {scene}=model
+  try {
+    detail(scene,'real')
+    const part=(bone,name)=>scene.getObjectByName(bone).children.find(o=>o.material.name===name)
+    const head=part('rig_cabeca','fulvo'), body=part('rig_corpo','fulvo')
+    const tail=part('rig_cauda','fulvo'), eyes=part('rig_cabeca','olho')
+    const nose=part('rig_cabeca','focinho')
+    const bounds=o=>new Box3().setFromObject(o,true)
+    assert.notEqual(head.material.map,body.material.map)
+    assert.ok(bounds(eyes).min.z-bounds(nose).min.z>.035)
+    assert.ok(bounds(body).getSize(new Vector3()).y>.25)
+    for(const clip of model.clips){
+      model.play(clip)
+      for(let i=0;i<24;i++){
+        model.update(.1)
+        scene.updateMatrixWorld()
+        const trunk=bounds(body)
+        assert.ok(bounds(head).max.z-trunk.min.z>.05,clip+' · pescoço')
+        assert.ok(trunk.max.z-bounds(tail).min.z>.025,clip+' · cauda')
+        assert.ok(bounds(head).intersectsBox(bounds(eyes)),clip+' · olhos')
+      }
+    }
+  } finally {
+    model.dispose()
+  }
+})
+
+test('Realista preserva escala, clipes e malhas de origem nas 106 espécies',async t=>{
+  const entries=await catalog(base, readJSON)
+  const pilots=entries.filter(e=>canReal(e.id))
+  assert.equal(pilots.length,106)
+  const expansion=pilots.filter(e=>profileFor(e.id))
+  assert.equal(expansion.length,100)
+  assert.ok(expansion.every(e=>['CR','EN','VU'].includes(e.ameaca)))
+  assert.deepEqual(Object.fromEntries(Object.entries(Object.groupBy(expansion,e=>e.categoria)).map(([key,list])=>[key,list.length])),
+    {aves:24,mamiferos:20,peixes:18,repteis:14,anfibios:12,invertebrados:12})
+  assert.equal(new Set(pilots.map(e=>e.categoria)).size,6)
+  for(const entry of [...pilots,entries.find(e=>!canReal(e.id))]){
+    const model=await animal(entry,false,loadLocal)
+    const {scene}=model
+    const original=[]
+    scene.traverse(o=>{if(o.isMesh) original.push([o,o.geometry,o.material])})
+    const count=detail(scene,false)
+    let disposed=0
+    try {
+      const real=detail(scene,'real')
+      if(!canReal(entry.id)){
+        assert.equal(real,count*16)
+        continue
+      }
+      t.diagnostic(entry.id+' · '+real+' triângulos')
+      assert.ok(real>=30000 && real<=80000,entry.id)
+      const box=new Box3().setFromObject(scene,true)
+      assert.ok(Math.abs(Math.max(...box.getSize(new Vector3()).toArray())-1)<.0001,entry.id)
+      assert.ok(Math.abs(box.min.y)<.0001,entry.id)
+      const meshes=original.map(([o,base])=>{
+        const g=o.geometry
+        g.addEventListener('dispose',()=>disposed++)
+        o.material.addEventListener('dispose',()=>disposed++)
+        assert.ok(o.castShadow && o.receiveShadow)
+        for(const attr of Object.values(g.attributes)){
+          assert.equal(attr.count,g.attributes.position.count)
+          assert.ok(attr.array.every(Number.isFinite))
+        }
+        if(o.material.map) assert.ok(g.attributes.uv)
+        assert.equal(g.morphAttributes.position?.length,base.morphAttributes.position?.length)
+        for(const attr of g.morphAttributes.position || []){
+          assert.equal(attr.count,g.attributes.position.count)
+          assert.ok(attr.array.every(Number.isFinite))
+        }
+        return g
+      })
+      const eye=original.find(([o])=>o.material.name==='olho')[0]
+      assert.ok(eye.material.vertexColors && eye.geometry.attributes.color)
+      model.update(.4)
+      const animated=new Box3().setFromObject(scene,true)
+      assert.ok(!animated.equals(box),entry.id)
+      assert.equal(detail(scene,true),count*16)
+      assert.equal(detail(scene,'real'),real)
+      original.forEach(([o],index)=>assert.equal(o.geometry,meshes[index]))
+      assert.deepEqual(new Box3().setFromObject(scene,true),animated)
+      assert.equal(detail(scene,false),count)
+      for(const [o,g,m] of original){
+        assert.equal(o.geometry,g)
+        assert.equal(o.material,m)
+        assert.equal(o.castShadow,false)
+      }
+    } finally {
+      model.dispose()
+    }
+    assert.equal(disposed,original.length*2)
+  }
+})
 import {comparison, person} from '../runtime/scale.js'
 import {habitats, habitatFor, landscape} from '../runtime/habitat.js'
 
@@ -240,7 +339,7 @@ test('felinos e canídeos flexionam o tronco durante a caminhada',async()=>{
     const model=await animal(entry,false,loadLocal)
     try{
       const body=model.scene.getObjectByName('rig_corpo')
-      for(const high of [false,true]){
+      for(const high of [false,true,'real']){
         detail(model.scene,high)
         model.update(.3)
         const before=[]
@@ -299,5 +398,139 @@ test('vento e correnteza preservam o chão e voltam à pose inicial',()=>{
       clearView(camera,2,0)
       assert.deepEqual(grass.instanceMatrix.array,before,id)
     }finally{release()}
+  }
+})
+
+import {profileFor} from '../runtime/profiles.js'
+import {flora,grove,plantURL} from '../runtime/flora.js'
+import {mix,trackURL} from '../runtime/soundscape.js'
+import {flightHeight,glide} from '../runtime/flight.js'
+import {environment} from '../runtime/water.js'
+
+test('flora local, semente e descarte durante uma troca rápida de cenário',async()=>{
+  const ids=new Set(Object.values(flora).flatMap(Object.keys))
+  assert.equal(ids.size,27)
+  async function plant(id){
+    const {scene}=await loadLocal(plantURL(id))
+    const [mesh]=scene.children
+    assert.ok(mesh.isMesh && mesh.geometry.attributes.color,id)
+    const box=new Box3().setFromObject(mesh,true)
+    return {mesh,base:box.min.y,height:box.max.y-box.min.y}
+  }
+  for(const type of Object.keys(flora)){
+    const plants=grove(type,172,100,.02,plant)
+    await plants.ready
+    assert.equal(plants.group.children.length,Object.keys(flora[type]).length)
+    for(let i=0;i<24;i++){
+      const camera=new Vector3(Math.sin(i),.4,Math.cos(i))
+      plants.update(camera,i,.65)
+      for(const mesh of plants.group.children){
+        const a=mesh.instanceMatrix.array
+        assert.ok(a.every(Number.isFinite))
+        for(let j=0;j<mesh.count;j++){
+          const x=a[j*16+12],z=a[j*16+14]
+          assert.ok(x*camera.x+z*camera.z<0 || Math.abs(x*camera.z-z*camera.x)>1.65)
+        }
+      }
+    }
+    plants.release()
+    assert.equal(plants.group.children.length,0)
+  }
+  const old=grove('mata',172,100,0,plant)
+  old.release()
+  await old.ready
+  assert.equal(old.group.children.length,0)
+})
+
+test('impactos de chuva nas margens e iluminação submersa sem gotas no fundo',async()=>{
+  for(const type of Object.keys(habitats)){
+    const scene=environment(type,{seed:1024,density:0})
+    const camera=new Vector3(-1,.2,.44)
+    await scene.ready
+    scene.update(camera,.63,.27,0)
+    const lines=scene.group.getObjectByName(scene.below?'particulas':'chuva')
+    assert.equal(lines.visible,scene.below)
+    if(scene.below){
+      assert.ok(scene.group.getObjectByName('superficie-submersa'))
+      assert.ok(scene.group.getObjectByName('luz-no-fundo'))
+      assert.equal(scene.group.getObjectByName('chuva'),undefined)
+    }
+    scene.update(camera,.75,.27,1)
+    const g=lines.geometry, pos=g.attributes.position
+    assert.ok(g.drawRange.count>0 && g.drawRange.count<=pos.count)
+    assert.ok(pos.array.every(Number.isFinite))
+    if(type==='pantanal'||type==='costa'){
+      assert.ok(scene.group.getObjectByName('espelho'))
+      let rings=0
+      for(let i=0;i<g.drawRange.count;i+=2){
+        if(Math.abs(pos.getY(i)-.021)<1e-5 && pos.getY(i)===pos.getY(i+1)) rings++
+      }
+      assert.ok(rings>0)
+    }
+    const freeze=pos.array.slice()
+    scene.update(camera,.75,.27,1)
+    assert.deepEqual(freeze,pos.array)
+    scene.release()
+    assert.equal(scene.group.children.length,0)
+  }
+})
+
+test('som varia por habitat, luz, vento, vegetação, correnteza e intensidade da chuva',async()=>{
+  const settings={type:'mata',wind:.5,density:1,day:.85}
+  const dry=mix(settings), mist=mix({...settings,rain:.13}), normal=mix({...settings,rain:.55}), storm=mix({...settings,rain:1})
+  assert.equal(dry.gotas+dry.garoa+dry.chuva+dry.temporal,0)
+  assert.ok(mist.garoa>mist.chuva && normal.chuva>normal.garoa && storm.temporal>storm.chuva)
+  assert.ok(storm.grave>0 && storm['mata-dia']<dry['mata-dia'])
+  assert.ok(mix({...settings,day:0}).noite>dry.noite)
+  assert.equal(mix({...settings,density:0}).folhas,0)
+  assert.ok(mix({...settings,wind:1})['vento-forte']>dry['vento-forte'])
+  assert.ok(mix({type:'rio',wind:1}).agua>mix({type:'rio',wind:0}).agua)
+  assert.equal(mix({type:'mar',rain:1}).gotas,0)
+  const mixes=Object.keys(habitats).map(type=>mix({...settings,type}))
+  assert.equal(new Set(mixes.map(m=>JSON.stringify(m))).size,9)
+  for(const name of new Set(mixes.flatMap(m=>Object.keys(m)))){
+    if(['ondas','fundo','bolhas','gotas','grave'].includes(name)) continue
+    const bytes=await readFile(trackURL(name))
+    assert.equal(bytes.subarray(0,4).toString(),'OggS',name)
+  }
+})
+
+test('aves em voo mantêm as asas acima do mar sem deslocar aves pousadas ou insetos',async()=>{
+  const entries=await catalog(base,readJSON)
+  const flyers=entries.filter(e=>flightHeight(e,habitatFor(e.id))>0)
+  assert.ok(flyers.some(e=>e.id==='albatroz_real'))
+  assert.deepEqual(flyers,entries.filter(e=>e.categoria==='aves' && e.action==='Bater asas'))
+  for(const entry of flyers){
+    const type=habitatFor(entry.id)
+    assert.equal(flightHeight(entry,type,true),0)
+    const height=flightHeight(entry,type)
+    const model=await animal(entry,false,loadLocal)
+    try{
+      for(let i=0;i<48;i++){
+        model.update(.25,true)
+        glide(model.scene,height,i*.25)
+        const box=new Box3().setFromObject(model.scene,true)
+        assert.ok(box.min.y>1.8 && box.max.y<height+.5,entry.key)
+      }
+    }finally{model.dispose()}
+  }
+})
+
+test('horizonte acompanha a câmera de voo acima da água, sem efeitos submersos',async()=>{
+  for(const type of ['costa','mar','rio']){
+    const scene=environment(type,{seed:172,density:100,flight:2.4})
+    await scene.ready
+    assert.equal(scene.below,false)
+    const horizon=scene.group.getObjectByName('horizonte')
+    const camera=new Vector3(.3,2.6,-1)
+    scene.update(camera,4,.32,.6,2)
+    assert.deepEqual(horizon.position,camera)
+    assert.equal(horizon.material.uniforms.travel.value,2)
+    assert.equal(horizon.material.uniforms.storm.value,.6)
+    assert.equal(scene.group.getObjectByName('superficie-submersa'),undefined)
+    assert.equal(scene.group.getObjectByName('solo-molhado'),undefined)
+    assert.ok(scene.group.getObjectByName('chuva').visible)
+    scene.release()
+    assert.equal(scene.group.children.length,0)
   }
 })

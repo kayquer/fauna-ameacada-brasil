@@ -1,8 +1,12 @@
+import {soundscape} from '../runtime/soundscape.js'
 import {biomes, references} from '../runtime/biomes.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { animal, catalog } from '../runtime/fauna.js'
 
+import {flyingBird,flightHeight,glide,overWater} from '../runtime/flight.js'
+import {environment} from '../runtime/water.js'
+import {canReal} from '../runtime/anatomy.js'
 import {detail} from '../runtime/detail.js'
 import {habitatFor, habitats, landscape} from '../runtime/habitat.js'
 import {person, comparison} from '../runtime/scale.js'
@@ -43,29 +47,56 @@ controls.autoRotateSpeed = 1.5
 const light = new T.DirectionalLight(0xfff4d9, 2.15)
 light.position.set(-3, 5, -3)
 const skyLight=new T.HemisphereLight(0xffffff,0xdfdecd,1.9)
-scene.add(light,skyLight)
+const rim=new T.DirectionalLight(0xc4e3ff,0)
+rim.position.set(2,3,4)
+scene.add(light,skyLight,rim)
+let isReal=false
+Object.assign(light.shadow.camera,{left:-1.15,right:1.15,top:1.15,bottom:-1.15,near:.1,far:12})
+light.shadow.camera.updateProjectionMatrix()
+light.shadow.mapSize.set(1024,1024)
+light.shadow.normalBias=.002
+light.shadow.bias=-.00012
+if(renderer.shadowMap) renderer.shadowMap.type=T.PCFShadowMap
 function lighting(){
   const daylight=Number($('#day').value)/85
   light.intensity=2.15*daylight
-  skyLight.intensity=.55+1.35*daylight
+  skyLight.intensity=.55+(isReal ? 1.05 : 1.35)*daylight
+  rim.intensity=isReal ? 1.22*daylight : 0
   renderer.domElement.style.filter='brightness(' + (.55+.45*daylight) + ')'
 }
 function weather(){
   lighting()
-  stage.style.setProperty('--rain',Number($('#rain').value)/150)
+  stage.style.setProperty('--rain',renderer.isWebGLRenderer ? 0 : Number($('#rain').value)/150)
 }
 weather()
 $('#day').oninput=lighting
 $('#rain').oninput=weather
-const ambience=new Audio()
-ambience.loop=true
-ambience.volume=.38
+let audioContext, ambience, soundHabitat=''
+function mixSound(){
+  if(!ambience || audioContext.state==='suspended') return
+  return ambience.update({
+    type:soundHabitat,day:Number($('#day').value)/100,
+    density:Number($('#density').value)/100,wind:Number($('#wind').value)/100,rain:Number($('#rain').value)/100
+  })
+}
 $('#sound').onclick=async()=>{
-  if(ambience.paused){
-    ambience.src='./playground/ambiente.wav'
-    await ambience.play()
-  }else ambience.pause()
-  $('#sound').setAttribute('aria-pressed',!ambience.paused)
+  const button=$('#sound'), enabled=button.getAttribute('aria-pressed')!=='true'
+  button.disabled=true
+  try{
+    if(enabled){
+      audioContext??=new AudioContext()
+      await audioContext.resume()
+      ambience??=soundscape(audioContext)
+      await mixSound()
+    }else await audioContext.suspend()
+    button.setAttribute('aria-pressed',enabled)
+    button.textContent=enabled?'Desligar som':'Som ambiente'
+  }catch(error){
+    console.warn('Áudio indisponível',error)
+    const notice=$('#notice')
+    notice.textContent='Não foi possível iniciar o som neste navegador.'
+    notice.hidden=false
+  }finally{button.disabled=false}
 }
 const grid = new T.GridHelper(10,60,0x829481,0x829481)
 grid.material.transparent = true
@@ -88,25 +119,44 @@ scene.add(shadow)
 const reference = person()
 scene.add(reference)
 reference.visible=false
-let entryShown, terrain, parallel, detailed=params.get('mesh')!=='low', comparing=false
-let landscapeTime=0
+let entryShown, terrain, effects, parallel, detailed=params.get('mesh')==='real' ? 'real' : params.get('mesh')!=='low', comparing=false
+let landscapeTime=0, altitude=0, flightTime=0
 const studioFog=scene.fog
 for (const [key,[label]] of Object.entries(habitats)) $('#habitat').add(new Option(label,key))
 if(params.has('habitat') && [...$('#habitat').options].some(o=>o.value===params.get('habitat')))
   $('#habitat').value=params.get('habitat')
 
+function shadows(){
+  if(!renderer.shadowMap) return
+  const enabled=isReal && !comparing && !altitude
+  renderer.shadowMap.enabled=light.castShadow=enabled
+  const ground=terrain?.getObjectByName('ground')
+  if(ground) ground.receiveShadow=enabled
+}
+
 function quality(value) {
   $('#notice').hidden=true
   detailed=value
-  $('#low').setAttribute('aria-pressed',!value)
-  $('#high').setAttribute('aria-pressed',value)
   if (!active) return
+  const available=canReal(entryShown.id)
+  isReal=value==='real' && available
+  $('#real').disabled=!available
+  $('#real').setAttribute('aria-pressed',isReal)
+  $('#low').setAttribute('aria-pressed',!value)
+  $('#high').setAttribute('aria-pressed',!!value && !isReal)
   const count=detail(active.scene,value)
+  lighting()
+  shadows()
   $('#tris').textContent=count.toLocaleString('pt-BR')+' triângulos'
 }
 function arrange(preserveView=false) {
   if (!active) return
   $('#notice').hidden=true
+  if(effects){
+    scene.remove(effects.group)
+    effects.release()
+    effects=null
+  }
   if (terrain) {
     scene.remove(terrain)
     terrain.userData.release()
@@ -115,32 +165,51 @@ function arrange(preserveView=false) {
   const choice=$('#habitat').value
   const automatic=choice==='auto'
   const type=automatic ? habitatFor(entryShown.id) : choice
+  altitude=flightHeight(entryShown,type,comparing)
+  const aerialSea=altitude>0 && overWater(type)
+  $('#density').disabled=aerialSea
   $('#vegetation').disabled=!type || comparing
-  $('#wind').disabled=$('#density').value==='0'
-  $('#flow').textContent=['mar','rio'].includes(type)?'Correnteza':'Vento'
+  $('#wind').disabled=!aerialSea && $('#density').value==='0'
+  $('#flow').textContent=!altitude && ['mar','rio'].includes(type)?'Correnteza':'Vento'
   grid.visible=!type && !comparing
-  shadow.visible=!comparing
+  shadow.visible=!comparing && !altitude
   reference.visible=comparing
   $('#habitat').disabled=comparing
   $('#compare').setAttribute('aria-pressed',comparing)
   controls.object=camera
+  controls.maxPolarAngle=altitude && type ? Math.PI*.60 : Math.PI*.495
   controls.maxDistance=6
   scene.background=null
   scene.fog=comparing ? null : studioFog
   active.scene.position.set(0,0,0)
+  active.scene.rotation.set(0,0,0)
   active.scene.scale.setScalar(1)
   let caption=automatic ? 'Estúdio · habitat sem registro' : 'Estúdio'
   if (comparing) {
     caption='Maior dimensão do conjunto · pessoa de 1,75 m'
   } else if (type) {
-    terrain=landscape(type,{seed:Number($('#seed').value),density:Number($('#density').value)})
-    scene.add(terrain)
-    const sky=terrain.userData.sky
+    const options={seed:Number($('#seed').value),density:Number($('#density').value),flight:altitude}
+    if(renderer.isWebGLRenderer){
+      effects=environment(type,options)
+      scene.add(effects.group)
+    }
+    if(!aerialSea){
+      terrain=landscape(type,options)
+      scene.add(terrain)
+      active.scene.position.y=entryShown.id.startsWith('egla_') ? 0 : terrain.userData.lift
+    }
+    const sky=aerialSea ? 0x98cce9 : effects?.below ? (type==='mar'?0x297d90:0x378476) : terrain.userData.sky
     scene.background=new T.Color(sky)
     scene.fog=new T.Fog(sky,2.3,7.3)
-    active.scene.position.y=entryShown.id.startsWith('egla_') ? 0 : terrain.userData.lift
     caption=habitats[type][0]+(automatic ? (biomes[entryShown.id]?.includes(type) ? ' · SALVE' : ' · cenário ilustrativo') : ' · cenário manual')
   }
+  if(altitude){
+    glide(active.scene,altitude,flightTime)
+    caption+=' · Em voo'
+  }
+  shadows()
+  soundHabitat=comparing ? '' : aerialSea ? (type==='rio' ? 'pantanal' : 'costa') : type
+  mixSound()
   $('#context').textContent=caption
   if(!preserveView) reset()
 }
@@ -168,6 +237,7 @@ $('#share').onclick=async()=>{
   validSeed()
   for(const name of Object.keys(defaults)) url.searchParams.set(name,$('#'+name).value)
   url.searchParams.set('habitat',$('#habitat').value)
+  if(isReal) url.searchParams.set('mesh','real')
   if(!detailed) url.searchParams.set('mesh','low')
   const notice=$('#notice')
   try {
@@ -178,9 +248,10 @@ $('#share').onclick=async()=>{
   }
   notice.hidden=false
 }
-$('#settings').oninput=()=>$('#notice').hidden=true
+$('#settings').oninput=()=>{ $('#notice').hidden=true; mixSound() }
 $('#low').onclick=()=>quality(false)
 $('#high').onclick=()=>quality(true)
+$('#real').onclick=()=>quality('real')
 let active, selected, paused = false, generation = 0
 function reset() {
   if (!active) return
@@ -195,10 +266,17 @@ function reset() {
     controls.update()
     return
   }
+  if(altitude){
+    controls.target.set(0,altitude+.045,0)
+    const distance=Math.max(1.24,2.25/camera.aspect)
+    camera.position.copy(controls.target).addScaledVector(new T.Vector3(-.52,-.035,-1).normalize(),distance)
+    controls.update()
+    return
+  }
   const size = new T.Box3().setFromObject(active.scene,true).getSize(new T.Vector3())
   const distance = Math.max(1.85, size.y*3.1, 2.25/camera.aspect)
   controls.target.set(0,size.y*.54+active.scene.position.y,0)
-  camera.position.copy(controls.target).addScaledVector(new T.Vector3(-1,entryShown.id.startsWith('egla_') ? 1.05 : entryShown.categoria==='aves' ? .18 : .32,-.53).normalize(),distance)
+  camera.position.copy(controls.target).addScaledVector(new T.Vector3(-1,entryShown.id.startsWith('egla_') ? .77 : entryShown.action==='Bater asas' ? 1.16 : effects?.below ? .065 : entryShown.categoria==='aves' ? .18 : .32,-.53).normalize(),distance)
   shadow.scale.set(Math.max(.35,size.x*1.6),Math.max(.4,size.z*1.35),1)
   controls.update()
 }
@@ -220,14 +298,23 @@ let last = performance.now()
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.08, (now-last)/1000)
   last = now
-  if (!paused) active?.update(dt*Number($('#speed').value), $('#clip').value==='Automático')
+  if (!paused && active) {
+    const delta=dt*Number($('#speed').value)
+    active.update(delta, $('#clip').value==='Automático')
+    if(altitude){
+      flightTime+=delta
+      glide(active.scene,altitude,flightTime)
+    }
+  }
   controls.update(dt)
-  if(terrain){
+  if(terrain || effects){
     if(!paused) landscapeTime+=dt
-    terrain.userData.clearView(camera.position,landscapeTime,Number($('#wind').value)/100)
+    const wind=Number($('#wind').value)/100
+    terrain?.userData.clearView(camera.position,landscapeTime,wind)
+    effects?.update(camera.position,landscapeTime,wind,Number($('#rain').value)/100,flightTime)
     // O animal deve continuar legível mesmo quando a câmera se afasta.
     scene.fog.near=camera.position.distanceTo(controls.target)+.35
-    scene.fog.far=scene.fog.near+4.6
+    scene.fog.far=scene.fog.near+(effects?.below?3.3:4.6)
   }
   renderer.render(scene,comparing && parallel ? parallel : camera)
 })
@@ -244,6 +331,7 @@ async function show(entry) {
     if (id !== generation) return model.dispose()
     if (active) { scene.remove(active.scene); active.dispose() }
     active = model
+    flightTime=0
     selected = entry.key
     scene.add(model.scene)
     entryShown=entry
@@ -268,8 +356,10 @@ async function show(entry) {
     $('#static').href = new URL('./models/'+entry.key+'.glb',location.href)
     $('#stage').dataset.habitat=habitatFor(entry.id)
     $('#player').hidden = !model.clips.length
-    $('#clip').replaceChildren(...[...model.clips,'Automático'].map(n=>new Option(n,n)))
-    $('#clip').value = entry.action || 'Automático'
+    const flying=flyingBird(entry)
+    $('#clip').replaceChildren(...[...model.clips,'Automático'].map(n=>
+      new Option(flying && n==='Repouso' ? 'Planar' : n,n)))
+    $('#clip').value = flying ? 'Automático' : entry.action || 'Automático'
     pause(false)
     $('output').hidden = true
     history.replaceState(null,'','#'+selected)
@@ -281,9 +371,13 @@ async function show(entry) {
 }
 const clean = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('-',' ')
 const data = await catalog()
+const realCount=data.filter(e=>canReal(e.id)).length
+$('#real').title='Disponível para '+realCount+' espécies'
+$('#realCount').textContent=realCount
 for (const name of [...new Set(data.map(e=>e.action))].sort()) $('#movement').add(new Option(name,name))
 function filter() {
   const matches = data.filter(e =>
+    (!$('#pilots').checked || canReal(e.id)) &&
     (!$('#movement').value || e.action===$('#movement').value) &&
     (!$('#group').value || $('#group').value===e.categoria) &&
     (!$('#risk').value || ($('#risk').value==='threatened'

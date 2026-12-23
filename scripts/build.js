@@ -5,7 +5,7 @@ const copy=async (from,to=from)=>{
   await copyFile(from,'dist/'+to)
 }
 for(const path of ['animated','models','previews','runtime']) await cp(path,'dist/'+path,{recursive:true})
-for(const file of ['app.js','style.css','ambiente.wav']) await copy('playground/'+file)
+for(const file of ['app.js','style.css']) await copy('playground/'+file)
 await copy('playground/index.html','index.html')
 await copy('LICENSE')
 const base='node_modules/three'

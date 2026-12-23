@@ -70,6 +70,21 @@ export function populate(type,leaf,seed,density,place){
       segment(tuft,tip,.008,leaf,plant)
       segment(tip,point(tip,angle,.042,.14),.029,0xf1dca0,plant,'blade')
     }
+    if(water && near && i%3===2){
+      // Frondes flexíveis com folhas opostas e comprimentos diferentes.
+      const color=type==='mar' ? (i%2 ? 0x387e65 : 0x9b8340) : 0x609652
+      for(let j=-1;j<=1;j++){
+        const h=(.26+random()*.42)*(j===0?1:.77)
+        let stem=base
+        for(let k=1;k<=4;k++){
+          const next=point(base,angle,j*k*.034+.036*Math.sin(phase+k),h*k/4)
+          segment(stem,next,.011,color,plant)
+          const tip=point(next,angle+k*2.4,.085,.07)
+          segment(next,tip,.037,k%2?color:grass,plant,'blade')
+          stem=next
+        }
+      }
+    }
     if(radius<1.45) continue
     if(water && i%4===0){
       const coral=type==='mar'

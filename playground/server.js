@@ -1,6 +1,6 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-const mime={js:'text/javascript',html:'text/html',css:'text/css',glb:'model/gltf-binary',json:'application/json',jpg:'image/jpeg',wav:'audio/wav'}
+const mime={js:'text/javascript',html:'text/html',css:'text/css',glb:'model/gltf-binary',json:'application/json',jpg:'image/jpeg',wav:'audio/wav',ogg:'audio/ogg',txt:'text/plain'}
 const root=new URL('../dist/',import.meta.url)
 export const server=createServer(async(req,res)=>{
   try {

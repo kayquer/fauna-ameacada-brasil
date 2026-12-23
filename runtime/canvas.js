@@ -52,6 +52,7 @@ export function software(canvas) {
           Math.min(a.y,b.y,c.y)>1 || Math.max(a.y,b.y,c.y)<-1) continue
       if ((b.x-a.x)*(c.y-a.y)<(b.y-a.y)*(c.x-a.x) && m.side===0) continue
       color.copy(m.color)
+      if(m.vertexColors && g.attributes.color) color.fromBufferAttribute(g.attributes.color,g.index.getX(j))
       if (tint) color.multiply(tint)
       color.multiplyScalar(.62+.65*Math.max(0,normal.dot(light)))
       raster(a,b,c,color.getHex())

@@ -9,7 +9,7 @@
 
 **[Abrir o laboratório](https://kayquer.github.io/fauna-ameacada-brasil/)** · **[Baixar GLBs](https://github.com/kayquer/fauna-ameacada-brasil/releases/latest/download/fauna-ameacada-brasil-glb.zip)** · [Catálogo](https://kayquer.github.io/fauna-ameacada-brasil/catalogo.html)
 
-Explore 450 animais brasileiros em nove ambientes. O laboratório abre com a egla (*Aegla spinipalma*), um crustáceo de água doce. Gire a câmera, ajuste luz e chuva, ligue o som ou compare o animal com uma pessoa de 1,75 m. Alterne entre detalhado e low poly e baixe modelos individuais.
+Explore 450 animais brasileiros em nove ambientes. O laboratório abre com a egla (*Aegla spinipalma*), um crustáceo de água doce. Gire a câmera, ajuste luz e chuva, ligue o som ou compare o animal com uma pessoa de 1,75 m. Alterne entre Low poly e Detalhado ou use o modo Realista em 106 espécies. Os downloads preservam os GLBs originais.
 
 No painel **Ambiente**, escolha a densidade da vegetação, ajuste o vento ou a correnteza e compartilhe a paisagem por link. Use a mesma semente para repetir a composição.
 
@@ -33,3 +33,5 @@ npm start
 ## CC0 1.0
 
 Autoria de Kayque Rotondo. Modelos do kit original feitos no Blender com assistência do Claude (Anthropic). Dados do ICMBio/MMA (2018). Créditos das fotos do iNaturalist em `dados/especies.json`. Nenhuma foto de referência está incluída. [Three.js · MIT](https://github.com/mrdoob/three.js/blob/dev/LICENSE).
+
+As 27 plantas e 13 faixas de ambiente do Flora Brasil têm [licença MIT própria](runtime/flora/LICENSE.txt). A licença CC0 dos animais permanece inalterada.

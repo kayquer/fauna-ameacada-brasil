@@ -9,7 +9,7 @@
 
 **[Open the lab](https://kayquer.github.io/fauna-ameacada-brasil/)** · **[Download GLBs](https://github.com/kayquer/fauna-ameacada-brasil/releases/latest/download/fauna-ameacada-brasil-glb.zip)** · [Catálogo](https://kayquer.github.io/fauna-ameacada-brasil/catalogo.html)
 
-Explore 450 Brazilian animals in nine habitats. The lab opens with *Aegla spinipalma*, a freshwater crustacean. Orbit the camera, adjust daylight and rain, listen to the soundscape or compare an animal with a 1.75 m human figure. Switch between detailed and low poly views and download individual models.
+Explore 450 Brazilian animals in nine habitats. The lab opens with *Aegla spinipalma*, a freshwater crustacean. Orbit the camera, adjust daylight and rain, listen to the soundscape or compare an animal with a 1.75 m human figure. Switch between low poly and detailed views or use Realista for 106 species. Downloads retain the original GLBs.
 
 Open **Ambiente** to set vegetation density, adjust wind or current and share the landscape by link. Reuse the seed to reproduce the layout.
 
@@ -33,3 +33,5 @@ npm start
 ## CC0 1.0
 
 Created by Kayque Rotondo. Models from the original kit made with Blender and assistance from Claude (Anthropic). Data from ICMBio/MMA (2018). iNaturalist photo credits are preserved in `dados/especies.json`. No reference photos are bundled. [Three.js · MIT](https://github.com/mrdoob/three.js/blob/dev/LICENSE).
+
+The 27 plants and 13 ambient tracks from Flora Brasil have a [separate MIT license](runtime/flora/LICENSE.txt). The animal models remain CC0.

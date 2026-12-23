@@ -20,11 +20,12 @@
 <div class="row"><select id="group" aria-label="Grupo"><option value="">Todos os grupos</option></select>
 <select id="risk" aria-label="Categoria de conservação"><option value="">Categoria</option><option value="threatened">Ameaçadas</option><option>LC</option><option>DD</option><option>VU</option><option>EN</option><option>CR</option></select></div>
 <select id="movement" aria-label="Tipo de movimento"><option value="">Todos os movimentos</option></select>
+<label class="pilots"><input type="checkbox" id="pilots"> <span>Só Realista (<span id="realCount"></span>)</span></label>
 <nav></nav>
 </aside>
 <article>
 <div id="tools">
-<div role="group" aria-label="Malha"><button id="low" aria-pressed="false">Low poly</button><button id="high" aria-pressed="true" title="Subdivisão e suavização da malha original">Detalhado</button></div>
+<div role="group" aria-label="Malha"><button id="low" aria-pressed="false">Low poly</button><button id="high" aria-pressed="true" title="Subdivisão e suavização da malha original">Detalhado</button><button id="real" aria-pressed="false">Realista</button></div>
 <select id="habitat" aria-label="Ambiente"><option value="auto">Habitat da espécie</option><option value="">Estúdio</option></select>
 <button id="compare" aria-pressed="false">Comparar · 1,75 m</button>
 </div>

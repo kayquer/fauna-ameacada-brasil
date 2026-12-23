@@ -1,5 +1,8 @@
 import {BufferGeometry, Float32BufferAttribute, Vector3, Box3} from 'three'
 
+import {focusMesh} from './profiles.js'
+import {canReal} from './anatomy.js'
+import {realistic} from './realism.js'
 import {finish} from './coat.js'
 
 // Partilha normais entre vértices duplicados pelo sombreamento plano do GLB.
@@ -17,7 +20,7 @@ function refineTern(high,mesh) {
   high.computeVertexNormals()
 }
 
-function surface(geometry, rigid, round) {
+function surface(geometry, rigid, round, levels=2, isolate=false) {
   const {position} = geometry.attributes
   const points = [], normals = new Map(), ids = [], source = []
   for (let i=0; i<position.count; i++) {
@@ -34,7 +37,36 @@ function surface(geometry, rigid, round) {
     source.map(i=>new Vector3().fromBufferAttribute(attr,i)))
   let faces = Array.from(geometry.index.array,i=>ids[i])
   const bounds = new Box3().setFromPoints(points)
-  for (let level=0;level<2;level++) {
+  // Nas novas variantes uma malha pode reunir tronco, patas, antenas e
+  // manchas. Limite a curvatura de cada parte aos seus próprios extremos.
+  const boxes=[]
+  if(isolate){
+    const parent=points.map((_,i)=>i)
+    function root(i){
+      while(i!==parent[i]) i=parent[i]=parent[parent[i]]
+      return i
+    }
+    for(let i=0;i<faces.length;i+=3){
+      const first=root(faces[i])
+      parent[root(faces[i+1])]=first
+      parent[root(faces[i+2])]=first
+    }
+    const parts=new Map()
+    points.forEach((point,i)=>{
+      const id=root(i)
+      if(!parts.has(id)) parts.set(id,new Box3())
+      boxes.push(parts.get(id).expandByPoint(point))
+    })
+    if(isolate==='spots'){
+      const kept=[]
+      for(let i=0;i<faces.length;i+=3){
+        const b=boxes[faces[i]]
+        if(b.max.z<-.22 || b.min.z>.19) kept.push(faces[i],faces[i+1],faces[i+2])
+      }
+      faces=kept
+    }
+  }
+  for (let level=0;level<levels;level++) {
     const ns = points.map(()=>new Vector3())
     for (let i=0;i<faces.length;i+=3) {
       const a=faces[i], b=faces[i+1], c=faces[i+2]
@@ -53,7 +85,9 @@ function surface(geometry, rigid, round) {
         const strength=round ? .115 : .046
         p.addScaledVector(ns[a],-strength*d.dot(ns[a])).addScaledVector(ns[b],strength*d.dot(ns[b]))
       }
-      const index=points.push(p.clamp(bounds.min,bounds.max))-1
+      const box=boxes[a] || bounds
+      const index=points.push(p.clamp(box.min,box.max))-1
+      if(isolate) boxes.push(box)
       for (const target of morphs) target.push(target[a].clone().lerp(target[b],.5))
       edges.set(k,index)
       return index
@@ -65,7 +99,11 @@ function surface(geometry, rigid, round) {
     }
     faces=next
   }
-  const attribute = list=>new Float32BufferAttribute(list.flatMap(p=>p.toArray()),3)
+  function attribute(list) {
+    const result=new Float32BufferAttribute(list.length*3,3)
+    for (let i=0;i<list.length;i++) list[i].toArray(result.array,i*3)
+    return result
+  }
   const result=new BufferGeometry()
   result.setAttribute('position',attribute(points))
   result.setIndex(faces)
@@ -77,20 +115,28 @@ function surface(geometry, rigid, round) {
 
 const variants = new WeakMap()
 export function detail(scene, enabled) {
+  const entry=scene.userData.entry
+  const real=enabled==='real' && canReal(entry?.id)
+  const focus=real && focusMesh(scene,o=>variants.get(o)?.base ?? o)
   let count=0
   scene.traverse(o=>{
     if (!o.isMesh) return
     if (enabled && !variants.has(o)) {
-      const rigid=/olho|bico|garra|unha|focinho|galho|pedra|perna/.test(o.material.name)
-      const round=/^(gato_|onca_|lobo_|cachorro_|raposa_)/.test(scene.userData.entry?.id)
-      const high=surface(o.geometry,rigid,round)
-      if (scene.userData.entry?.id==='garajau_real') refineTern(high,o)
-      variants.set(o,{base:o.geometry,high,original:o.material,finish:finish(scene.userData.entry,high,o.material)})
+      variants.set(o,{base:{geometry:o.geometry,material:o.material,castShadow:o.castShadow,receiveShadow:o.receiveShadow}})
     }
-    const pair=variants.get(o)
-    if (pair) {
-      o.geometry=enabled ? pair.high : pair.base
-      o.material=enabled ? pair.finish : pair.original
+    const cache=variants.get(o)
+    if (cache) {
+      const {geometry,material}=cache.base
+      if (real && !cache.real) cache.real=realistic(entry.id,o,geometry,material,surface,o===focus)
+      if (enabled && !real && !cache.high) {
+        const rigid=/olho|bico|garra|unha|focinho|galho|pedra|perna/.test(material.name)
+        const round=/^(gato_|onca_|lobo_|cachorro_|raposa_)/.test(entry?.id)
+        const high=surface(geometry,rigid,round)
+        if (entry?.id==='garajau_real') refineTern(high,o)
+        cache.high={geometry:high,material:finish(entry,high,material)}
+      }
+      Object.assign(o,cache.base,real ? cache.real : enabled ? cache.high : {})
+      if(real) o.castShadow=o.receiveShadow=true
     }
     count+=o.geometry.index.count/3
   })
@@ -99,12 +145,13 @@ export function detail(scene, enabled) {
 
 export function releaseDetail(scene) {
   scene.traverse(o=>{
-    const pair=variants.get(o)
-    if (pair) {
-      o.geometry=pair.base
-      o.material=pair.original
-      pair.finish.dispose()
-      pair.high.dispose()
+    const cache=variants.get(o)
+    if (cache) {
+      Object.assign(o,cache.base)
+      for(const variant of [cache.high,cache.real]) if(variant){
+        variant.material.dispose()
+        variant.geometry.dispose()
+      }
       variants.delete(o)
     }
   })

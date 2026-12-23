@@ -154,3 +154,7 @@ footer .files{margin-left:auto}
 #share{background:var(--lime);color:#192b21}
 #notice{overflow-wrap:anywhere;user-select:all}
 @media(prefers-reduced-motion:reduce){#stage:after{animation:none}}
+
+#tools #high{border-radius:0}
+#tools button:disabled{opacity:.52;cursor:default;color:var(--ink);background:#192b21}
+.pilots{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}

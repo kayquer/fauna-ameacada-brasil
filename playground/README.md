@@ -3,7 +3,10 @@
 Com Node 24, rode `npm ci` e `npm start` na raiz. Abra [o laboratório](http://127.0.0.1:4174/) ou o [modo de compatibilidade](http://127.0.0.1:4174/?cpu#aves/garajau_real). Este último desenha as malhas pelo Canvas 2D, com cores planas, sem os materiais de relevo do WebGL.
 
 - **Detalhado** é o padrão. Usa 16 vezes mais triângulos e, em WebGL, materiais procedurais para sugerir pelagem, penas ou escamas. As formas são estilizadas. No garajau-real, o modo detalhado aumenta o comprimento dos tarsos preservando a posição dos dedos.
+- **Realista** atende a 106 espécies. Os seis pilotos receberam mais 24 aves, 20 mamíferos, 18 peixes, 14 répteis, 12 anfíbios e 12 invertebrados. Marque **Só Realista** ou abra [o gato-maracajá](http://127.0.0.1:4174/?mesh=real#mamiferos/gato_maracaja). Os perfis de anatomia, olhos e revestimento ficam em `runtime/profiles.js`. O navegador gera entre 34 mil e 74 mil triângulos por animal. As marcações são ilustrativas. Os GLBs para download permanecem low poly.
+- Ao selecionar uma espécie sem versão Realista, o visualizador usa **Detalhado** até você voltar a uma espécie compatível ou escolher outro modo. O link compartilhado registra o modo exibido.
 - **Low poly** exibe a malha do GLB animado oferecido para download. Os modelos estáticos ficam em `models/`.
+- As 12 aves com o movimento **Bater asas**, como o [albatroz-real](http://127.0.0.1:4174/?mesh=real#aves/albatroz_real), voam acima do cenário. **Automático** alterna batidas de asas e planeio. Escolha **Planar** para manter as asas abertas. Em WebGL, a câmera acompanha a ave sobre a água com nuvens e ondas em movimento. A comparação de tamanho suspende o deslocamento.
 - **Comparar** usa uma câmera ortográfica que aceita arrastar, ampliar, girar e centralizar. A figura mede 1,75 m. A maior dimensão do modelo é multiplicada por `tamanho_real_m`. As proporções são aproximadas quando a pose encurta a silhueta ou inclui um suporte.
 - **Todos os movimentos** filtra os 450 animais pelo segundo clipe. Há 157 modelos com articulações rígidas, incluindo 20 caminhadas, 93 aves que observam, duas que se alongam, dois animais que nadam e 40 insetos que movem as asas. Os outros 293 usam deformações por perfil. Os movimentos são ilustrações cíclicas, incluindo a pulsação simbólica dos corais.
 - **Categoria** permite filtrar as 440 espécies ameaçadas (CR, EN e VU) e consultar separadamente os sete modelos LC e os três DD da seleção complementar. As categorias seguem a avaliação de 2018.
@@ -15,7 +18,13 @@ Abra **Ambiente** e escolha uma semente de 1 a 999999 ou clique em **Variar pais
 
 O controle **Vento** vira **Correnteza** em Água doce e Marinho. A intensidade zero imobiliza as plantas. **Pausar** congela o movimento do animal e da vegetação. Quando o navegador solicita menos movimento, a intensidade inicial é zero.
 
+Em WebGL, a chuva cria respingos no chão e ondas circulares no Pantanal e no Litoral. Nos cenários Marinho e Água doce, a superfície aparece por baixo, com feixes de luz, partículas e reflexos no fundo. A chuva atua na superfície. A pausa congela também esses efeitos. O modo de compatibilidade mantém o cenário simplificado.
+
+Ative **Som ambiente** no painel. A luz alterna entre ambientes diurnos e noturnos, a vegetação controla o farfalhar e o vento ou a correnteza mudam o volume e o ritmo. A chuva mistura garoa, chuva constante e temporal com transições graduais. Debaixo d'água o som é filtrado. As paisagens sonoras são ilustrativas, sem identificação de vocalizações. O botão de som funciona independentemente da pausa da animação.
+
 **Copiar link** guarda a espécie, o habitat, a malha, a semente, a densidade, o vento, a luz e a chuva. A câmera, a comparação e o som ficam locais. Se o navegador bloquear a área de transferência, copie a URL exibida no painel.
+
+Os 27 modelos de plantas e as 13 faixas Ogg em [runtime/flora](../runtime/flora) vêm do [Flora Brasil](https://github.com/kayquer/flora-brasil), com [licença MIT e créditos próprios](../runtime/flora/LICENSE.txt). Os modelos são as variantes `_v1.glb` da pasta `dist-glb`. Os sons de Kayque Rotondo foram gerados com ElevenLabs e vêm de `lab/sons`. O laboratório carrega os modelos por habitat e só busca as faixas quando o som é ligado. As ondas costeiras, as bolhas e outros efeitos complementares são sintetizados localmente.
 
 A geração local em `runtime/vegetation.js` usa perfis de forma e cor por ambiente. As plantas mais próximas do centro recebem mais detalhes. As silhuetas são ilustrativas, sem identificação botânica. O [TreeGen Studio de SamG-Coder](https://github.com/SamG-Coder/ProcThreeTree) inspirou o uso de sementes, níveis de detalhe e vento. O laboratório gera a própria geometria e não depende dos modelos ou do código do TreeGen.
 
